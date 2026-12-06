@@ -1,0 +1,15 @@
+// European call with risk-neutral geometric Brownian motion.
+model european(s: Float, strike: Float, rate: Float, sigma: Float, years: Float) -> Float
+requires s > 0.0 && years > 0.0 && sigma >= 0.0 && strike > 0.0
+{
+    let z ~ Normal(0.0, 1.0);
+    let terminal = s * exp((rate - 0.5 * sigma^2.0) * years + sigma * sqrt(years) * z);
+    if terminal > strike {
+        return exp(-rate * years) * (terminal - strike);
+    }
+    return 0.0;
+}
+let prices = infer european(100.0, 100.0, 0.02, 0.25, 1.0)
+    using MonteCarlo { samples: 100_000, seed: 42 };
+print(expectation(prices));
+print(stderr(prices));

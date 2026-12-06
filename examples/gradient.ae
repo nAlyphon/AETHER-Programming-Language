@@ -1,0 +1,5 @@
+fn f(x: Float) -> Float {
+    return x^3.0 + sin(x);
+}
+print(grad(f, 2.0));
+print(dot([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]));

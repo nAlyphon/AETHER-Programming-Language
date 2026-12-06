@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore recorded AETHER compiler outputs from source to execution.">
+<title>AETHER Compiler Lab</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;--muted:#b9b9b9;--line:#393939;--panel:#1a1a1a}
+*{box-sizing:border-box}body{margin:0;background:#111;color:#f5f5f5}main{max-width:1260px;margin:auto;padding:40px 24px}
+header{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:20px}
+a{color:#ebebeb;text-underline-offset:.2em}h1{font-size:clamp(2rem,7vw,4.4rem);line-height:1;letter-spacing:-.06em;margin:10px 0}
+h2{font-size:1rem;margin:0}p{color:var(--muted);max-width:72ch;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}.controls label{display:grid;min-width:145px;gap:5px;font-size:.88rem}
+select{font:inherit;background:#262626;color:white;border:1px solid #676767;padding:7px 10px;border-radius:4px}
+.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}
+section{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+section h2{padding:10px 14px;border-bottom:1px solid var(--line);background:#242424}
+pre{font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;max-height:62vh;min-height:180px;padding:12px 14px;margin:0}
+pre:focus{outline:2px solid #d5d5d5;outline-offset:-2px}
+@media(max-width:750px){main{padding:22px 12px}.grid{grid-template-columns:1fr}pre{max-height:48vh}}
+</style>
+</head>
+<body><main>
+<header>
+<a href="https://github.com/nAlyphon/AETHER-Programming-Language">Project repository</a>
+<h1>AETHER Compiler Lab</h1>
+<p>Inspect recorded outputs from the Rust compiler. The viewer works offline and replays compiled examples.</p>
+</header>
+<div class="controls">
+  <label for="example">Example<select id="example"></select></label>
+  <label for="stage">Compiler view<select id="stage"></select></label>
+</div>
+<div class="grid">
+  <section><h2>Program source</h2><pre id="source" tabindex="0"></pre></section>
+  <section><h2 id="view-title">Compiler output</h2><pre id="view" tabindex="0"></pre></section>
+</div>
+<noscript><p>Enable JavaScript to switch examples and views.</p></noscript>
+</main>
+<script id="payload" type="application/json">/*DATA*/</script>
+<script>
+const examples=JSON.parse(document.getElementById("payload").textContent);
+const el=name=>document.getElementById(name);
+for(const name of Object.keys(examples)) el("example").add(new Option(name.replaceAll("_"," "),name));
+function render(){
+  const selected=examples[el("example").value];
+  const stage=el("stage").value;
+  el("source").textContent=selected.Source;
+  el("view-title").textContent=stage;
+  el("view").textContent=selected[stage];
+  el("view").scrollTop=0;
+}
+function stages(){
+  const select=el("stage"), previous=select.value;
+  select.replaceChildren();
+  for(const name of Object.keys(examples[el("example").value]).slice(1)) select.add(new Option(name,name));
+  if ([...select.options].some(option=>option.value===previous)) select.value=previous;
+  else select.value="Optimized IR";
+  render();
+}
+el("example").addEventListener("change",stages);
+el("stage").addEventListener("change",render);
+stages();
+</script>
+</body>
+</html>

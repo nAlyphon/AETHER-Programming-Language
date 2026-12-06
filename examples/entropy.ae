@@ -1,0 +1,8 @@
+// Shannon entropy in bits for a fixed pair of candidate weights.
+fn entropy_term(p: Float) -> Float
+requires p >= 0.0 && p <= 1.0
+{
+    if p == 0.0 { return 0.0; }
+    return -p * log(p) / log(2.0);
+}
+print(entropy_term(0.25) + entropy_term(0.75));

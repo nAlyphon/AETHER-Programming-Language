@@ -1,0 +1,10 @@
+// A single price-compatible match; quantities remain exact integers.
+fn fill(bid: Int, ask: Int, demand: Int, available: Int) -> Int
+requires bid > 0 && ask > 0 && demand >= 0 && available >= 0
+ensures result >= 0 && result <= demand && result <= available
+{
+    if bid < ask { return 0; }
+    if demand < available { return demand; }
+    return available;
+}
+print(fill(100, 99, 5, 3));

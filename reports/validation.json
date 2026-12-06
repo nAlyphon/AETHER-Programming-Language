@@ -1,0 +1,147 @@
+{
+  "environment": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "os": "Windows-11-10.0.26300-SP0",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-pc-windows-msvc\nrelease: 1.100.1\nLLVM version: 23.1.5\n",
+    "python": "3.12.10",
+    "threads": 1
+  },
+  "integer_loop": {
+    "iterations": 80000,
+    "expected": 170663467080000,
+    "vm_optimized": {
+      "compile_ns": 92100,
+      "median_run_ns": 12377200,
+      "run_ns": [
+        11780200,
+        11841200,
+        11748400,
+        12820100,
+        12408300,
+        12377200,
+        12466700
+      ],
+      "steps": 1520013,
+      "optimized": true
+    },
+    "vm_unoptimized": {
+      "compile_ns": 103000,
+      "median_run_ns": 13662300,
+      "run_ns": [
+        13663400,
+        13805600,
+        13662300,
+        14408100,
+        13621200,
+        13569800,
+        13526100
+      ],
+      "steps": 1520013,
+      "optimized": false
+    },
+    "aot": {
+      "compile_ns_including_process": 333561700,
+      "run_ns": [
+        42200,
+        43300,
+        43500,
+        83300,
+        43000,
+        42700,
+        42200
+      ],
+      "median_run_ns": 43000
+    },
+    "rust_reference": {
+      "run_ns": [
+        42200,
+        42000,
+        42800,
+        41800,
+        43400,
+        43000,
+        42000
+      ],
+      "median_run_ns": 42200
+    },
+    "python_reference": {
+      "run_ns": [
+        11962700,
+        10700300,
+        10748200,
+        10721800,
+        9551100,
+        11069200,
+        10205500
+      ],
+      "median_run_ns": 10721800
+    }
+  },
+  "monte_carlo": {
+    "k": 100000,
+    "seed": 42,
+    "estimate": 10.84275088611912,
+    "standard_error": 0.05566455119383163,
+    "black_scholes": 10.870558490557585,
+    "z_difference": -0.4995567886936669,
+    "vm_speed": {
+      "compile_ns": 158900,
+      "median_run_ns": 92765900,
+      "run_ns": [
+        94675900,
+        92468500,
+        92765900,
+        92417000,
+        95470500,
+        91544400,
+        97679900
+      ],
+      "steps": 5383107,
+      "optimized": true
+    }
+  },
+  "autodiff": {
+    "dual": 11.583853163452858,
+    "analytical": 11.583853163452858,
+    "central_difference": 11.583853163621425
+  },
+  "contracts": [
+    "successor: Proven",
+    "incorrect: Disproven",
+    "a0=x",
+    "sat",
+    "(",
+    "  (define-fun a0 () Int",
+    "    (- 9223372036854775808))",
+    ")",
+    "absolute: Unknown (Contract uses an unsupported type, operator, or body)"
+  ],
+  "examples": {
+    "benchmark": [
+      "170663467080000"
+    ],
+    "contracts": [
+      "42"
+    ],
+    "entropy": [
+      "0.8112781244591328"
+    ],
+    "factorial": [
+      "3628800"
+    ],
+    "gradient": [
+      "11.583853163452858",
+      "32"
+    ],
+    "inventory": [
+      "99.4"
+    ],
+    "matching": [
+      "3"
+    ],
+    "monte_carlo": [
+      "10.84275088611912",
+      "0.05566455119383163"
+    ]
+  }
+}

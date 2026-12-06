@@ -1,0 +1,7 @@
+// Stylized reservation price for a market maker with inventory q.
+fn reservation(mid: Float, inventory: Int, gamma: Float, sigma: Float, time_left: Float) -> Float
+requires gamma >= 0.0 && sigma >= 0.0 && time_left >= 0.0
+{
+    return mid - Float(inventory) * gamma * sigma^2.0 * time_left;
+}
+print(reservation(100.0, 4, 0.12, 0.5, 5.0));

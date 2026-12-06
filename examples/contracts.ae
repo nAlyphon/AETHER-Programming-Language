@@ -1,0 +1,21 @@
+fn successor(x: Int) -> Int
+requires x < 9223372036854775807
+ensures result > x
+{
+    return x + 1;
+}
+
+fn incorrect(x: Int) -> Int
+ensures result >= 0
+{
+    return x;
+}
+
+fn absolute(x: Int) -> Int
+ensures result >= 0
+{
+    if x < 0 { return -x; }
+    return x;
+}
+
+print(successor(41));

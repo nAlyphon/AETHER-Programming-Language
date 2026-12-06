@@ -1,0 +1,30 @@
+name: Verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            binary: target/release/aether
+          - os: windows-2022
+            binary: target/release/aether.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: rustup default stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          python research/validate.py ${{ matrix.binary }} --require-solver
+      - if: runner.os == 'Windows'
+        run: python research/validate.py ${{ matrix.binary }}
