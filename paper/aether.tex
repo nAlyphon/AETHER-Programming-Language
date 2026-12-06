@@ -1,0 +1,172 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.93in]{geometry}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage[hidelinks]{hyperref}
+\title{AETHER: A Statically Typed Mathematical and Probabilistic Programming
+Language with Effect-Aware Compilation and Formal Contracts}
+\author{AETHER Research Project}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+AETHER is a Rust implementation of a compact scientific language with
+checked scalar arithmetic, explicit distributions, seeded Monte Carlo,
+forward-mode differentiation and contract checking. A verified typed
+stack representation targets a reference VM and a deterministic scalar
+native backend. We compare these backends on the same integer workload
+and check scientific examples against independent analytical values.
+The evaluation covers the released fragment and gives no general
+performance or novelty claim.
+\end{abstract}
+
+\section{Language design and related work}
+Probabilistic programming connects programs and probability models
+\cite{gordon}. Effect distinctions make computational behavior visible,
+as illustrated more generally by Moggi \cite{moggi}. AETHER has a small
+non-polymorphic distinction between deterministic functions, random
+models and entry code. The underlying choices here are engineering
+decisions for a reference implementation. The compiler does not
+implement an algebraic effect calculus.
+
+The surface language has lexical declarations, static function
+signatures, recursion, conditionals, loops and explicit mutation.
+Decimal expressions evaluate left-to-right, except for short-circuit
+Boolean operators. Integer operations are checked on signed 64-bit
+values. Float denotes finite binary64 values and Real is its spelling
+alias. Neither represents arbitrary mathematical real arithmetic.
+The language traps on unsupported domains and non-finite results.
+
+\section{Probabilistic and operational semantics}
+Let \(\rho\) be a frame's environment, \(r\) a seeded PRNG state,
+and \(D\) a distribution value. Taking a sample binds the returned
+value once and advances the stream:
+\[
+  \langle \texttt{let }x\sim D,\rho,r\rangle
+    \longrightarrow
+  \langle \rho[x\mapsto v],r'\rangle,\qquad
+  (v,r')=\operatorname{draw}(D,r).
+\]
+Reading \(x\) twice does not advance the stream. Separate draws from
+the same law use later pseudorandom inputs. The checker disallows
+sampling in deterministic functions, direct model calls from entry
+code, and printing in models. Inference creates a stream in entry
+code, evaluates model arguments once, then repeats the model body.
+State includes the instruction budget and the VM call depth. Trap
+results discard buffered output.
+
+The library implements Normal, Uniform, Bernoulli and Exponential
+laws. Sample summaries aggregate simulations with Welford's
+recurrence. For payoffs \(Y_1,\ldots,Y_n\), the program reports
+\(\widehat\mu=n^{-1}\sum_iY_i\) and estimates standard error by
+\(\widehat\sigma/\sqrt n\), using the sample variance with denominator
+\(n-1\). Reported uncertainty is a Monte Carlo sampling estimate.
+The implementation does not condition or infer posterior distributions.
+
+\section{Compiler and typed representation}
+The frontend uses a span-aware lexer, a Pratt expression parser and
+recursive-descent declarations. The lowering pass resolves lexical
+slots and emits typed stack instructions and explicit branches.
+A worklist computes the stack type vector at each instruction.
+Incoming stack vectors must agree at joins, while definite assignment
+merges by intersection. The verifier checks effects, jump destinations,
+call signatures and return stacks. This representation uses typed
+stacks and mutable local slots. SSA construction and dominance-based
+rewrites, as studied by Cytron et al.\ \cite{cytron}, are future work.
+
+The optimizer folds nontrapping scalar constants, propagates known
+local scalars within a basic block, and removes literal values
+immediately discarded by the program. It preserves source offsets,
+instruction addresses, instruction charging and the sequence of
+random draws. It does not reassociate floating-point expressions.
+Both instruction streams pass the verifier. Native lowering maps
+verified scalar stack positions to typed locals and basic blocks to
+compiled Rust control flow. rustc provides LLVM optimization and
+linking. The VM owns the broader interpreted runtime.
+
+\section{Automatic differentiation and contracts}
+Forward-mode differentiation follows dual-number propagation
+\cite{ad}. Starting with \(x+\varepsilon\), where \(\varepsilon^2=0\),
+the primal and tangent travel through the executed operations. For
+example \((u,u')(v,v')=(uv,u'v+uv')\). The unary gradient abstraction
+returns the tangent of the executed deterministic branch.
+No derivative of branch selection is implied. Higher derivatives,
+reverse-mode propagation and probability operations on active tangents
+are outside this experiment.
+
+The VM checks stated preconditions and postconditions at runtime.
+For a single-return Int/Bool function, the solver translation asks
+whether there is a bounded input that yields an arithmetic trap or
+violates an applicable postcondition. It models overflow guards and
+short-circuit evaluation using unbounded SMT integers with bounds
+for every arithmetic result. Z3 \cite{z3} proves the translated
+condition via unsatisfiability, or produces a model of failure.
+Timeout, missing solver or unsupported syntax yields Unknown.
+Division, powers, loops, floats and calls are outside the verified
+fragment. The checker, translation, and solver remain in the
+trusted computing base. An unsatisfiable precondition may make
+a proof vacuous.
+
+\section{Validation and measured results}
+The benchmark used one thread, an AMD Ryzen 7 7735HS, Windows x64,
+Rust 1.100.1 with LLVM 23.1.5, and Python 3.12.10. The executable
+benchmarks report median execution over seven repetitions. They
+exclude process startup. AETHER samples distinguish compiler time and
+runtime. The scalar workload computes \(\sum_{i=0}^{79,999}(i^2+5)\)
+and gives 170,663,467,080,000 in each mode.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Workload & Median elapsed \\
+\midrule
+AETHER VM, optimized & 12.377 ms \\
+AETHER VM, unoptimized & 13.662 ms \\
+AETHER native, scalar & 43.0 \(\mu\)s \\
+Handwritten Rust, checked integers & 42.2 \(\mu\)s \\
+Python integer reference & 10.722 ms \\
+AETHER VM, 100,000 Monte Carlo payoffs & 92.766 ms \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The references differ in representation and have no AETHER instruction
+budget. These samples do not establish a language-level ranking.
+Native and VM outputs agreed on six scalar programs and failed
+consistently on the checked-overflow fixture. The Monte Carlo European
+call estimate was 10.84275 against a closed-form value of 10.87056,
+with standard error 0.05566. The discrepancy was about one half of
+one estimated standard error. The derivative of \(x^3+\sin x\) at
+\(x=2\) matched its analytic value within \(10^{-12}\) and a central
+difference within \(10^{-7}\). The solver identified one proof, one
+counterexample and one unsupported branching contract.
+
+\section{Limitations and future work}
+Current results validate a prototype fragment. Numerical coverage is
+limited to elementary functions and selected array operations. The
+released inference engine is sequential and does not model posterior
+sampling. The browser lab replays compiler outputs. Modules, shape
+types, general symbolic algebra, reverse-mode AD, full effect inference,
+WebAssembly and a self-hosting bootstrap remain open.
+
+\begin{thebibliography}{9}
+\bibitem{gordon} A. D. Gordon, T. A. Henzinger, A. V. Nori, and
+S. K. Rajamani. Probabilistic programming. \emph{FOSE}, 2014.
+\href{https://doi.org/10.1145/2593882.2593900}{doi:10.1145/2593882.2593900}.
+\bibitem{moggi} E. Moggi. Notions of computation and monads.
+\emph{Information and Computation}, 93(1):55--92, 1991.
+\href{https://doi.org/10.1016/0890-5401(91)90052-4}{doi:10.1016/0890-5401(91)90052-4}.
+\bibitem{cytron} R. Cytron, J. Ferrante, B. K. Rosen,
+M. N. Wegman, and F. K. Zadeck. Efficiently computing static single
+assignment form and the control dependence graph.
+\emph{ACM TOPLAS}, 13(4):451--490, 1991.
+\href{https://research.ibm.com/publications/efficiently-computing-static-single-assignment-form-and-the-control-dependence-graph}{Publication record}.
+\bibitem{ad} A. G. Baydin, B. A. Pearlmutter, A. A. Radul,
+and J. M. Siskind. Automatic differentiation in machine learning:
+a survey. \emph{JMLR}, 18(153):1--43, 2018.
+\href{https://jmlr.org/papers/v18/17-468.html}{Journal article}.
+\bibitem{z3} L. de Moura and N. Bj{\o}rner. Z3: An efficient SMT solver.
+\emph{TACAS}, pages 337--340, 2008.
+\href{https://doi.org/10.1007/978-3-540-78800-3_24}{doi:10.1007/978-3-540-78800-3\_24}.
+\end{thebibliography}
+\end{document}

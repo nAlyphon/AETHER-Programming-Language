@@ -67,7 +67,9 @@ The [Compiler Lab](https://nalyphon.github.io/AETHER-Programming-Language/) and 
 
 ## Scope
 
-See the [language specification](specification/language.md) for grammar, numeric semantics, effects and resource limits. The core supports Int, Float (also spelled Real), Bool, String, Unit, homogeneous arrays, Float distributions and Monte Carlo summaries. The optimizer only performs verified local rewrites. The native backend supports deterministic scalar values and fails early on unsupported operations. Z3 checks a bounded, single-return Int/Bool fragment and reports Proven, Disproven or Unknown. Runtime contracts remain independent of Z3.
+See the [language specification](specification/language.md) and [standard library reference](specification/library.md) for grammar, numeric semantics, effects and resource limits. The core supports Int, Float (also spelled Real), Bool, String, Unit, homogeneous arrays, Float distributions and Monte Carlo summaries. The optimizer only performs verified local rewrites. The native backend supports deterministic scalar values and fails early on unsupported operations. Z3 checks a bounded, single-return Int/Bool fragment and reports Proven, Disproven or Unknown. Runtime contracts remain independent of Z3.
+
+The [research paper PDF](paper/aether.pdf) describes the design, semantics and measured validation. Build it from [the LaTeX source](paper/aether.tex) with tectonic paper/aether.tex.
 
 SSA, modules, rich mathematical types, shape-typed matrices, arbitrary precision, general symbolic algebra, reverse-mode AD, posterior inference, parallel execution, direct LLVM/Cranelift emission, WebAssembly, an LSP and self-hosting are outstanding. The VM runs on a single CPU thread. Measurements apply to the recorded workloads.
 
