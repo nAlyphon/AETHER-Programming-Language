@@ -2,7 +2,7 @@
   "name": "nalyphon-aether-math",
   "displayName": "AETHER Math by nAlyphon",
   "description": "Mathematical and probabilistic programming with AETHER.",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "publisher": "nalyphon",
   "license": "MIT",
   "icon": "icon.png",
@@ -30,7 +30,11 @@
     "commands": [
       {"command": "aether.run", "title": "AETHER: Run Current File", "icon": "$(play)"},
       {"command": "aether.check", "title": "AETHER: Check Current File"},
-      {"command": "aether.ir", "title": "AETHER: Show Intermediate Representation"}
+      {"command": "aether.ir", "title": "AETHER: Show Intermediate Representation"},
+      {"command": "aether.pkgInit", "title": "AETHER: Initialize Project"},
+      {"command": "aether.pkgAdd", "title": "AETHER: Add Local Package"},
+      {"command": "aether.pkgList", "title": "AETHER: List Packages"},
+      {"command": "aether.pkgRemove", "title": "AETHER: Remove Local Package"}
     ],
     "menus": {
       "editor/title": [{"command": "aether.run", "when": "editorLangId == aether", "group": "navigation"}],

@@ -1,6 +1,8 @@
 pub mod contracts;
 pub mod ir;
+pub mod math;
 pub mod native;
+pub mod project;
 pub mod syntax;
 pub mod vm;
 

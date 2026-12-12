@@ -1,4 +1,5 @@
-use crate::ir::{self, Builtin, Inst, Program};
+use crate::ir::{self, Builtin, Higher, Inst, Program};
+use crate::math;
 use crate::syntax::{Op, Span, Ty};
 use crate::{Error, Result};
 use std::fmt;
@@ -399,6 +400,18 @@ impl Machine<'_> {
                     };
                     Value::float(derivative)
                 }
+                Inst::Higher(kind, target) => {
+                    if dual {
+                        return bad(*s, "Differentiation through numerical solvers or parallel operations is unsupported");
+                    }
+                    let n = match kind {
+                        Higher::Rk4 => 4,
+                        Higher::Minimize => 3,
+                        Higher::ParMap => 2,
+                    };
+                    let args = stack.split_off(stack.len() - n);
+                    self.higher(*kind, *target, &args, depth + 1, *s)?
+                }
                 Inst::Draw => {
                     let Value::Distribution(d) = stack.pop().unwrap() else {
                         unreachable!()
@@ -451,6 +464,139 @@ impl Machine<'_> {
             stack.push(result);
         }
     }
+    fn higher(
+        &mut self,
+        kind: Higher,
+        target: usize,
+        args: &[Value],
+        depth: usize,
+        s: Span,
+    ) -> Result<Value> {
+        let count = |v: &Value, max: i64| match v {
+            Value::Int(n) if (1..=max).contains(n) => Ok(*n as usize),
+            _ => bad(s, format!("Iteration/worker count must be 1..{max}")),
+        };
+        let number = |v: f64| checked_float(v, 0.0, s);
+        match kind {
+            Higher::Rk4 => {
+                let (mut t, mut y, end) = (
+                    math::scalar(&args[0], s)?,
+                    math::scalar(&args[1], s)?,
+                    math::scalar(&args[2], s)?,
+                );
+                let steps = count(&args[3], 100_000)?;
+                let h = math::scalar(&number((end - t) / steps as f64)?, s)?;
+                if h == 0.0 {
+                    return number(y);
+                }
+                for _ in 0..steps {
+                    math::charge(&mut self.fuel, 1, s)?;
+                    let mut f = |t: f64, y: f64| -> Result<f64> {
+                        let value =
+                            self.call(target, vec![number(t)?, number(y)?], depth, false)?;
+                        math::scalar(&value, s)
+                    };
+                    let k1 = f(t, y)?;
+                    let k2 = f(t + h / 2.0, y + h * k1 / 2.0)?;
+                    let k3 = f(t + h / 2.0, y + h * k2 / 2.0)?;
+                    let k4 = f(t + h, y + h * k3)?;
+                    y = math::scalar(&number(y + h * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0)?, s)?;
+                    t = math::scalar(&number(t + h)?, s)?;
+                }
+                number(y)
+            }
+            Higher::Minimize => {
+                let (mut a, mut b) = (math::scalar(&args[0], s)?, math::scalar(&args[1], s)?);
+                let steps = count(&args[2], 10_000)?;
+                if a >= b || !(b - a).is_finite() {
+                    return bad(s, "minimize requires finite increasing bounds");
+                }
+                let ratio = (5.0_f64.sqrt() - 1.0) / 2.0;
+                let mut f = |x: f64| -> Result<f64> {
+                    let value = self.call(target, vec![number(x)?], depth, false)?;
+                    math::scalar(&value, s)
+                };
+                let (mut c, mut d) = (b - ratio * (b - a), a + ratio * (b - a));
+                let (mut fc, mut fd) = (f(c)?, f(d)?);
+                for _ in 0..steps {
+                    if c == d || a == b {
+                        break;
+                    }
+                    if fc <= fd {
+                        b = d;
+                        d = c;
+                        fd = fc;
+                        c = b - ratio * (b - a);
+                        fc = f(c)?;
+                    } else {
+                        a = c;
+                        c = d;
+                        fc = fd;
+                        d = a + ratio * (b - a);
+                        fd = f(d)?;
+                    }
+                }
+                number(a + (b - a) / 2.0)
+            }
+            Higher::ParMap => {
+                let input = math::vector(&args[0], s)?;
+                let workers = count(&args[1], 16)?.min(input.len());
+                math::charge(&mut self.fuel, input.len() as u64, s)?;
+                let budget = self.fuel / input.len() as u64;
+                if budget == 0 {
+                    return bad(s, "Instruction budget exhausted in par_map");
+                }
+                let program = self.program;
+                let chunk = input.len().div_ceil(workers);
+                let results = std::thread::scope(|scope| -> Result<Vec<(Vec<f64>, u64)>> {
+                    let mut handles = Vec::new();
+                    for part in input.chunks(chunk) {
+                        let handle = std::thread::Builder::new()
+                            .spawn_scoped(scope, move || -> Result<(Vec<f64>, u64)> {
+                                let mut out = Vec::with_capacity(part.len());
+                                let mut consumed = 0;
+                                for &x in part {
+                                    let mut machine = Machine {
+                                        program,
+                                        fuel: budget,
+                                        rng: None,
+                                        output: vec![],
+                                        trace: vec![],
+                                        tracing: false,
+                                    };
+                                    let value = machine.call(
+                                        target,
+                                        vec![Value::float(x)],
+                                        depth,
+                                        false,
+                                    )?;
+                                    out.push(math::scalar(&value, s)?);
+                                    consumed += budget - machine.fuel;
+                                }
+                                Ok((out, consumed))
+                            })
+                            .map_err(|e| {
+                                Error::new(s, format!("Could not start parallel worker: {e}"))
+                            })?;
+                        handles.push(handle);
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| {
+                            h.join()
+                                .map_err(|_| Error::new(s, "Parallel worker failed"))?
+                        })
+                        .collect()
+                })?;
+                let mut out = Vec::with_capacity(input.len());
+                for (values, used) in results {
+                    math::charge(&mut self.fuel, used, s)?;
+                    out.extend(values);
+                }
+                math::vector_value(out, s)
+            }
+        }
+    }
     fn builtin(&mut self, b: Builtin, args: &[Value], s: Span) -> Result<Value> {
         use Builtin::*;
         use Value::Float as F;
@@ -499,12 +645,18 @@ impl Machine<'_> {
                 .cloned()
                 .ok_or_else(|| crate::Error::new(s, "Array index out of bounds")),
             (Dot, [Array(_, a), Array(_, b)]) if a.len() == b.len() => {
+                math::charge(&mut self.fuel, a.len() as u64, s)?;
                 let mut sum = Value::float(0.0);
                 for (x, y) in a.iter().zip(b.iter()) {
                     sum = binary(Op::Add, sum, binary(Op::Mul, x.clone(), y.clone(), s)?, s)?;
                 }
                 Ok(sum)
             }
+            (
+                VecAdd | Scale | Norm | Transpose | MatMul | MatVec | Solve | SymSimplify | SymDiff
+                | SymEval,
+                _,
+            ) => math::evaluate(b, args, &mut self.fuel, s),
             _ => bad(
                 s,
                 format!("Invalid domain, dimensions, or unsupported derivative for {b:?}"),

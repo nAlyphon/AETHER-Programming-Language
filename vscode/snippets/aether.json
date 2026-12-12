@@ -2,5 +2,8 @@
   "Function": {"prefix": "fn", "body": ["fn ${1:name}(${2:x}: ${3:Float}) -> ${4:Float} {", "    return ${5:x};", "}", "$0"], "description": "A deterministic AETHER function"},
   "Model": {"prefix": "model", "body": ["model ${1:signal}(${2:mu}: Float) -> Float {", "    let ${3:noise} ~ Normal(0.0, 1.0);", "    return ${2:mu} + ${3:noise};", "}", "$0"], "description": "A stochastic model"},
   "Monte Carlo": {"prefix": "infer", "body": ["let ${1:estimate} = infer ${2:signal}(2.0) using MonteCarlo { samples: ${3:20_000}, seed: ${4:42} };", "print(expectation(${1:estimate}));", "$0"], "description": "Reproducible Monte Carlo inference"},
-  "Contract": {"prefix": "contract", "body": ["fn ${1:identity}(x: Int) -> Int", "    requires x >= 0", "    ensures result >= 0", "{", "    return x;", "}", "$0"], "description": "Function with a precondition and postcondition"}
+  "Contract": {"prefix": "contract", "body": ["fn ${1:identity}(x: Int) -> Int", "    requires x >= 0", "    ensures result >= 0", "{", "    return x;", "}", "$0"], "description": "Function with a precondition and postcondition"},
+  "Matrix solve": {"prefix": "matrixsolve", "body": ["let ${1:a}: Matrix = [[3.0, 1.0], [1.0, 2.0]];", "let ${2:b}: Vector = [9.0, 8.0];", "print(solve(${1:a}, ${2:b}));", "$0"], "description": "Solve a linear system Ax = b"},
+  "ODE": {"prefix": "ode", "body": ["fn ${1:rhs}(t: Float, y: Float) -> Float {", "    return ${2:-y};", "}", "print(rk4(${1:rhs}, 0.0, 1.0, 1.0, ${3:100}));", "$0"], "description": "Integrate a scalar ordinary differential equation"},
+  "Module import": {"prefix": "import", "body": ["import \"${1:module.ae}\";", "$0"], "description": "Import an AETHER module"}
 }

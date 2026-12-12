@@ -1,0 +1,10 @@
+// Reusable AETHER module: declarations only.
+fn cube(x: Float) -> Float {
+    return x^3.0;
+}
+fn decay(t: Float, y: Float) -> Float {
+    return -y;
+}
+fn objective(x: Float) -> Float {
+    return (x - 3.0)^2.0;
+}

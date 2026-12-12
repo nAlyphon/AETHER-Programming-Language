@@ -1,4 +1,4 @@
-use aether::{compile, ir, syntax, vm};
+use aether::{compile, ir, project, syntax, vm};
 use std::{
     env, fs,
     io::{self, BufRead, Write},
@@ -6,13 +6,6 @@ use std::{
 };
 
 const FUEL: u64 = 100_000_000;
-fn read(path: &str) -> io::Result<String> {
-    let text = fs::read_to_string(path)?;
-    if text.len() > 512_000 {
-        return Err(io::Error::other("Source size limit exceeded"));
-    }
-    Ok(text)
-}
 fn repl() -> io::Result<()> {
     // Each line is a separate entry program.
     while let Some(line) = {
@@ -66,6 +59,10 @@ fn cli(args: &[String]) -> std::result::Result<(), Box<dyn std::error::Error>> {
         repl()?;
         return Ok(());
     }
+    if command == "pkg" {
+        println!("{}", project::packages(&args[1..], &env::current_dir()?)?);
+        return Ok(());
+    }
     let path = args.get(1).ok_or("Missing source path")?;
     let mut optimize = true;
     let mut trace = false;
@@ -73,6 +70,7 @@ fn cli(args: &[String]) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut repeats = 5;
     let mut output = None;
     let mut solver = String::from("z3");
+    let mut source_path = None;
     let mut options = args[2..].iter();
     while let Some(option) = options.next() {
         match option.as_str() {
@@ -88,11 +86,18 @@ fn cli(args: &[String]) -> std::result::Result<(), Box<dyn std::error::Error>> {
             }
             "-o" => output = Some(options.next().ok_or("Missing output path")?),
             "--solver" => solver = options.next().ok_or("Missing solver path")?.clone(),
+            "--source-path" if command == "check" => {
+                source_path = Some(options.next().ok_or("Missing source origin")?.clone())
+            }
             other => return Err(format!("Unknown option {other}").into()),
         }
     }
-    let source = read(path)?;
-    let pretty = |error: aether::Error| error.diagnostic(&source);
+    let loaded = project::load(
+        std::path::Path::new(path),
+        source_path.as_deref().map(std::path::Path::new),
+    )?;
+    let source = &loaded.text;
+    let pretty = |error: aether::Error| loaded.diagnostic(error);
     match command {
         "lex" => println!("{:#?}", syntax::lex(&source).map_err(pretty)?),
         "ast" => println!("{:#?}", syntax::parse(&source).map_err(pretty)?),
@@ -175,5 +180,5 @@ fn cli(args: &[String]) -> std::result::Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 fn usage() {
-    println!("aether <run|check|lex|ast|emit-ir|emit-cfg|disassemble|bench|emit-native> FILE [--no-opt] [--trace] [--fuel N] [--repeats N]\naether build FILE -o PATH\naether verify FILE [--solver PATH]\naether repl");
+    println!("aether <run|check|lex|ast|emit-ir|emit-cfg|disassemble|bench|emit-native> FILE [--no-opt] [--trace] [--fuel N] [--repeats N]\naether build FILE -o PATH\naether verify FILE [--solver PATH]\naether pkg <init|add NAME FILE|list|remove NAME>\naether repl");
 }

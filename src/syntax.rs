@@ -290,7 +290,7 @@ impl Parser {
         if let Token::Word(word) = token {
             if ![
                 "fn", "model", "if", "else", "while", "let", "var", "return", "true", "false",
-                "requires", "ensures", "infer", "using",
+                "requires", "ensures", "infer", "using", "import",
             ]
             .contains(&word.as_str())
             {
@@ -308,6 +308,8 @@ impl Parser {
                 "Bool" => Ok(Ty::Bool),
                 "String" => Ok(Ty::String),
                 "Unit" => Ok(Ty::Unit),
+                "Vector" => Ok(Ty::Array(Box::new(Ty::Float))),
+                "Matrix" => Ok(Ty::Array(Box::new(Ty::Array(Box::new(Ty::Float))))),
                 name @ ("Array" | "Distribution" | "Sample") => {
                     p.need("<")?;
                     let inner = p.ty()?;

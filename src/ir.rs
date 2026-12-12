@@ -30,6 +30,16 @@ pub enum Builtin {
     Len,
     At,
     Dot,
+    VecAdd,
+    Scale,
+    Norm,
+    Transpose,
+    MatMul,
+    MatVec,
+    Solve,
+    SymSimplify,
+    SymDiff,
+    SymEval,
     Print,
     Assert,
 }
@@ -46,12 +56,52 @@ pub enum Inst {
     Call(usize),
     Infer(usize),
     Grad(usize),
+    Higher(Higher, usize),
     Draw,
     Builtin(Builtin, usize),
     Assert(&'static str),
     Drop,
     Return,
     Nop,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Higher {
+    Rk4,
+    Minimize,
+    ParMap,
+}
+impl Higher {
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "rk4" => Self::Rk4,
+            "minimize" => Self::Minimize,
+            "par_map" => Self::ParMap,
+            _ => return None,
+        })
+    }
+    fn signature(self, callback: &Function, effect: Effect, s: Span) -> Result<(Vec<Ty>, Ty)> {
+        use Ty::{Float, Int};
+        let vector = Ty::Array(Box::new(Float));
+        let wanted = if self == Self::Rk4 {
+            vec![Float, Float]
+        } else {
+            vec![Float]
+        };
+        if callback.effect != Effect::Pure || callback.args != wanted || callback.returns != Float {
+            return fail(
+                s,
+                format!(
+                    "{self:?} requires a deterministic Float callback with {wanted:?} arguments"
+                ),
+            );
+        }
+        Ok(match self {
+            Self::Rk4 => (vec![Float, Float, Float, Int], Float),
+            Self::Minimize => (vec![Float, Float, Int], Float),
+            Self::ParMap if effect == Effect::Entry => (vec![vector.clone(), Int], vector),
+            Self::ParMap => return fail(s, "par_map is available only in entry code"),
+        })
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Function {
@@ -117,6 +167,16 @@ fn builtin(name: &str) -> Option<Builtin> {
         "len" => Len,
         "at" => At,
         "dot" => Dot,
+        "vec_add" => VecAdd,
+        "scale" => Scale,
+        "norm" => Norm,
+        "transpose" => Transpose,
+        "matmul" => MatMul,
+        "matvec" => MatVec,
+        "solve" => Solve,
+        "sym_simplify" => SymSimplify,
+        "sym_diff" => SymDiff,
+        "sym_eval" => SymEval,
         "print" => Print,
         "assert" => Assert,
         _ => return None,
@@ -126,6 +186,8 @@ fn builtin_type(b: Builtin, args: &[Ty], effect: Effect, s: Span) -> Result<Ty> 
     use Builtin::*;
     use Ty::Float as F;
     use Ty::{Array, Bool, Dist, Int, Sample, Unit};
+    let vector = Array(Box::new(F));
+    let matrix = Array(Box::new(vector.clone()));
     let out = match (b, args) {
         (Float, [Int]) => F,
         (Exp | Log | Sqrt | Sin | Cos | Abs, [F]) => F,
@@ -134,6 +196,14 @@ fn builtin_type(b: Builtin, args: &[Ty], effect: Effect, s: Span) -> Result<Ty> 
         (Len, [Array(_)]) => Int,
         (At, [Array(t), Int]) => *t.clone(),
         (Dot, [Array(a), Array(b)]) if **a == F && **b == F => F,
+        (VecAdd, [a, b]) if a == &vector && b == &vector => vector,
+        (Scale, [F, a]) if a == &vector => vector,
+        (Norm, [a]) if a == &vector => F,
+        (Transpose, [a]) if a == &matrix => matrix,
+        (MatMul, [a, b]) if a == &matrix && b == &matrix => matrix,
+        (MatVec | Solve, [a, b]) if a == &matrix && b == &vector => vector,
+        (SymSimplify | SymDiff, [Ty::String, Ty::String]) => Ty::String,
+        (SymEval, [Ty::String, Ty::String, F]) => F,
         (Print, [_]) if effect == Effect::Entry => Unit,
         (Assert, [Bool]) => Unit,
         _ => {
@@ -278,6 +348,25 @@ impl<'a> Builder<'a> {
                 }
                 expect(self.expr(value)?, &Ty::Float, value.1)?;
                 (Inst::Grad(id), Ty::Float)
+            }
+            E::Call(name, args) if Higher::named(name).is_some() => {
+                let higher = Higher::named(name).unwrap();
+                let Some((Expr(E::Name(function), _), values)) = args.split_first() else {
+                    return fail(
+                        s,
+                        format!("{name} requires a function name as its first argument"),
+                    );
+                };
+                let id = self.target(function, s)?;
+                let (expected, result) =
+                    higher.signature(&self.signatures[id], self.effective(), s)?;
+                if self.args(values)? != expected {
+                    return fail(
+                        s,
+                        format!("Invalid argument types for {name}: expected {expected:?}"),
+                    );
+                }
+                (Inst::Higher(higher, id), result)
             }
             E::Call(name, args) => {
                 let types = self.args(args)?;
@@ -434,6 +523,7 @@ pub fn lower(ast: &Ast) -> Result<Program> {
     for (i, f) in ast.functions.iter().enumerate() {
         if builtin(&f.name).is_some()
             || f.name == "grad"
+            || Higher::named(&f.name).is_some()
             || globals.insert(f.name.clone(), i).is_some()
         {
             return fail(
@@ -635,6 +725,17 @@ pub fn stack_map(program: &Program) -> Result<Vec<Vec<Vec<Ty>>>> {
                     }
                     expect(pop(&mut types, *s)?, &Ty::Dist, *s)?;
                     types.push(Ty::Float);
+                }
+                Inst::Higher(higher, id) => {
+                    let callback = program
+                        .functions
+                        .get(*id)
+                        .ok_or_else(|| Error::new(*s, "Invalid higher-order target"))?;
+                    let (expected, result) = higher.signature(callback, f.effect, *s)?;
+                    if args(&mut types, expected.len(), *s)? != expected {
+                        return fail(*s, "IR higher-order argument mismatch");
+                    }
+                    types.push(result);
                 }
                 Inst::Builtin(b, n) => {
                     let a = args(&mut types, *n, *s)?;

@@ -4,8 +4,8 @@ const {compilerPath, invoke, checkSource} = require('./compiler');
 const {parseDiagnostic} = require('./diagnostics');
 const path = require('node:path');
 
-const keywords = 'fn model let var requires ensures return if else while infer using MonteCarlo samples seed true false result'.split(' ');
-const types = 'Int Float Real Bool String Unit Array Distribution Sample'.split(' ');
+const keywords = 'import fn model let var requires ensures return if else while infer using MonteCarlo samples seed true false result'.split(' ');
+const types = 'Int Float Real Bool String Unit Array Vector Matrix Distribution Sample'.split(' ');
 const builtins = {
   Float: 'Float(Int) → Float — explicit numeric conversion',
   exp: 'exp(Float) → Float', sin: 'sin(Float) → Float', cos: 'cos(Float) → Float',
@@ -13,6 +13,19 @@ const builtins = {
   sqrt: 'sqrt(Float) → Float — nonnegative argument',
   len: 'len(Array<T>) → Int', at: 'at(Array<T>, Int) → T',
   dot: 'dot(Array<Float>, Array<Float>) → Float',
+  vec_add: 'vec_add(Vector, Vector) → Vector',
+  scale: 'scale(Float, Vector) → Vector',
+  norm: 'norm(Vector) → Float — Euclidean norm',
+  transpose: 'transpose(Matrix) → Matrix',
+  matmul: 'matmul(Matrix, Matrix) → Matrix',
+  matvec: 'matvec(Matrix, Vector) → Vector',
+  solve: 'solve(Matrix, Vector) → Vector — solve Ax = b',
+  sym_simplify: 'sym_simplify(String, String) → String — polynomial simplification',
+  sym_diff: 'sym_diff(String, String) → String — polynomial differentiation',
+  sym_eval: 'sym_eval(String, String, Float) → Float — polynomial evaluation',
+  rk4: 'rk4(f, t0, y0, t1, steps) → Float — scalar initial-value ODE',
+  minimize: 'minimize(f, lower, upper, iterations) → Float — bounded unimodal minimization',
+  par_map: 'par_map(f, Vector, workers) → Vector — ordered parallel mapping',
   Normal: 'Normal(Float, Float) → Distribution<Float>',
   Uniform: 'Uniform(Float, Float) → Distribution<Float>',
   Bernoulli: 'Bernoulli(Float) → Distribution<Float>',
@@ -59,7 +72,7 @@ function activate(context) {
     job.timer = setTimeout(async () => {
       const source = doc.getText();
       try {
-        const result = await checkSource(binary(doc), source, job.controller.signal);
+        const result = await checkSource(binary(doc), source, job.controller.signal, doc.uri.scheme === 'file' ? doc.fileName : undefined);
         if (pending.get(key) !== job || doc.version !== job.version || doc.isClosed) return;
         const diagnostic = !result.ok && parseDiagnostic(result.stderr, source);
         if (diagnostic) {
@@ -114,11 +127,52 @@ function activate(context) {
     }
   }
 
+  async function packageCommand(action) {
+    if (!vscode.workspace.isTrusted) return vscode.window.showWarningMessage('Trust this workspace before managing AETHER packages.');
+    const folders = vscode.workspace.workspaceFolders || [];
+    if (!folders.length) return vscode.window.showWarningMessage('Open an AETHER project folder first.');
+    const folder = folders.length === 1 ? folders[0] : await vscode.window.showWorkspaceFolderPick();
+    if (!folder || folder.uri.scheme !== 'file') return;
+    const packageName = async () => vscode.window.showInputBox({
+      prompt: 'Local AETHER package name',
+      validateInput: value => /^[A-Za-z0-9_-]{1,64}$/.test(value) ? null : 'Use 1–64 letters, digits, hyphens or underscores.'
+    });
+    const args = ['pkg', action];
+    if (action === 'add' || action === 'remove') {
+      const name = await packageName();
+      if (!name) return;
+      args.push(name);
+      if (action === 'add') {
+        const selected = await vscode.window.showOpenDialog({canSelectMany: false, canSelectFiles: true, canSelectFolders: false, filters: {AETHER: ['ae']}});
+        if (!selected?.length) return;
+        args.push(selected[0].fsPath);
+      } else {
+        const confirmed = await vscode.window.showWarningMessage(`Remove local package "${name}"?`, {modal: true}, 'Remove');
+        if (confirmed !== 'Remove') return;
+      }
+    }
+    output.show(true);
+    try {
+      const configured = vscode.workspace.getConfiguration('aether', folder.uri).get('compilerPath');
+      const result = await invoke(compilerPath(context.extensionPath, configured), args, {cwd: folder.uri.fsPath});
+      if (result.stdout) output.appendLine(result.stdout.trimEnd());
+      if (result.stderr) output.appendLine(result.stderr.trimEnd());
+      if (!result.ok) vscode.window.showErrorMessage('AETHER package operation failed. See the AETHER output channel.');
+      vscode.workspace.textDocuments.forEach(doc => schedule(doc));
+    } catch (error) {
+      vscode.window.showErrorMessage(`AETHER package operation failed: ${error.message}`);
+    }
+  }
+
   const subscriptions = [
     output, collection,
     vscode.commands.registerCommand('aether.run', () => command('run')),
     vscode.commands.registerCommand('aether.check', () => command('check')),
     vscode.commands.registerCommand('aether.ir', () => command('emit-ir')),
+    vscode.commands.registerCommand('aether.pkgInit', () => packageCommand('init')),
+    vscode.commands.registerCommand('aether.pkgAdd', () => packageCommand('add')),
+    vscode.commands.registerCommand('aether.pkgList', () => packageCommand('list')),
+    vscode.commands.registerCommand('aether.pkgRemove', () => packageCommand('remove')),
     vscode.workspace.onDidOpenTextDocument(doc => schedule(doc)),
     vscode.workspace.onDidChangeTextDocument(event => schedule(event.document)),
     vscode.workspace.onDidSaveTextDocument(doc => schedule(doc, 0)),

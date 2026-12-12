@@ -1,0 +1,14 @@
+import "math_helpers.ae";
+
+let a: Matrix = [[3.0, 1.0], [1.0, 2.0]];
+let b: Vector = [9.0, 8.0];
+print(solve(a, b));
+print(matmul(a, [[1.0, 0.0], [0.0, 1.0]]));
+
+let d = sym_diff("x^3 + 2*x", "x");
+print(d);
+print(sym_eval(d, "x", 2.0));
+
+print(rk4(decay, 0.0, 1.0, 1.0, 100));
+print(minimize(objective, -10.0, 10.0, 80));
+print(par_map(cube, [1.0, 2.0, 3.0, 4.0], 4));

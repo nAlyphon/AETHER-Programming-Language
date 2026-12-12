@@ -29,12 +29,14 @@ async function invoke(binary, args, options = {}) {
   }
 }
 
-async function checkSource(binary, source, signal) {
+async function checkSource(binary, source, signal, sourcePath) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'aether-vscode-'));
   try {
     const file = path.join(directory, 'buffer.ae');
     await fs.writeFile(file, source, 'utf8');
-    return await invoke(binary, ['check', file], {signal, timeout: 8_000});
+    const args = ['check', file];
+    if (sourcePath) args.push('--source-path', sourcePath);
+    return await invoke(binary, args, {signal, timeout: 8_000});
   } finally {
     await fs.rm(directory, {recursive: true, force: true});
   }

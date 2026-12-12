@@ -2,7 +2,7 @@
 
 Extension ID: `nalyphon.nalyphon-aether-math`.
 
-Write and run mathematical and probabilistic AETHER programs without installing Rust or the AETHER CLI separately. Each platform-specific VSIX includes the native AETHER 0.1.0 compiler and reference VM.
+Write and run mathematical and probabilistic AETHER programs without installing Rust or the AETHER CLI separately. Each platform-specific VSIX includes the native AETHER 0.2.0 compiler and reference VM.
 
 ## Installation
 
@@ -25,6 +25,10 @@ Trust your workspace if prompted. Click the run button in the editor toolbar or 
 - `aether.compilerPath`: absolute path to an alternate AETHER binary; normally leave empty.
 
 Compiler execution is disabled in Restricted Mode. The bundled VM is standalone; native executable generation and formal proof using Z3 remain available through the separate CLI and require the relevant external tools. This extension does not implement a full Language Server Protocol server or debugger.
+
+## AETHER 0.2
+
+Use `Vector`, `Matrix`, `matmul`, `solve`, `sym_diff`, `rk4`, `minimize` and `par_map` with built-in completion and signature help. Open the Command Palette to initialize a project, add a local single-file package, list installed packages, or remove one. Leading imports are resolved relative to the current source file; live checks retain its path for unsaved buffers. Imported-file errors appear with their source path. The package manager is local-only and requires a trusted workspace.
 
 Read the [language specification](https://github.com/nAlyphon/AETHER-Programming-Language/blob/main/specification/language.md) and [standard library reference](https://github.com/nAlyphon/AETHER-Programming-Language/blob/main/specification/library.md) for the language and its capabilities.
 
