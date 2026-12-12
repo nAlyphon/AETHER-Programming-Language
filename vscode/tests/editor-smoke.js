@@ -16,7 +16,7 @@ async function run() {
   const document = await vscode.workspace.openTextDocument(uri);
   assert.equal(document.languageId, 'aether');
   const editor = await vscode.window.showTextDocument(document);
-  await vscode.extensions.getExtension('nalyphon.aether-language').activate();
+  await vscode.extensions.getExtension('nalyphon.nalyphon-aether-math').activate();
   await waitFor(() => vscode.languages.getDiagnostics(uri).some(problem =>
     problem.source === 'AETHER' && problem.severity === vscode.DiagnosticSeverity.Error));
   const edit = await editor.edit(builder => builder.replace(

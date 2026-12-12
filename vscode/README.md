@@ -1,5 +1,7 @@
 # AETHER for Visual Studio Code
 
+Extension ID: `nalyphon.nalyphon-aether-math`.
+
 Write and run mathematical and probabilistic AETHER programs without installing Rust or the AETHER CLI separately. Each platform-specific VSIX includes the native AETHER 0.1.0 compiler and reference VM.
 
 ## Installation
