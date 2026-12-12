@@ -1,0 +1,87 @@
+name: VS Code extension
+
+on:
+  push:
+    branches: [main]
+    tags: ['vscode-v*']
+    paths: ['vscode/**', 'src/**', 'Cargo.*', '.github/workflows/vscode.yml']
+  pull_request:
+    paths: ['vscode/**', 'src/**', 'Cargo.*', '.github/workflows/vscode.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: win32-x64
+          - os: ubuntu-24.04
+            target: linux-x64
+          - os: macos-15
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+      - run: rustup default stable
+      - run: cargo build --release --locked
+      - shell: bash
+        run: |
+          mkdir -p vscode/bin
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp target/release/aether.exe vscode/bin/aether.exe
+          else
+            install -m 755 target/release/aether vscode/bin/aether
+          fi
+      - run: npm ci --prefix vscode
+      - run: npm test --prefix vscode
+      - working-directory: vscode
+        run: npm run package -- --target ${{ matrix.target }} --out aether-language-${{ matrix.target }}.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aether-language-${{ matrix.target }}
+          path: vscode/*.vsix
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/vscode-v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aether-language-*
+          merge-multiple: true
+          path: distribution
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd distribution
+          if ! gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --title "AETHER for VS Code ${GITHUB_REF_NAME#vscode-}" --notes "Install the VSIX matching your platform via Extensions → Install from VSIX. Compiler and VM included; no separate Rust or AETHER CLI installation required."
+          fi
+          # Keep previously published packages byte-for-byte on workflow reruns.
+          existing=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')
+          for package in *.vsix; do
+            if grep -Fxq "$package" <<< "$existing"; then
+              gh release download "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --pattern "$package" --clobber
+            else
+              gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" "$package"
+            fi
+          done
+          sha256sum *.vsix > SHA256SUMS.txt
+          gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber SHA256SUMS.txt

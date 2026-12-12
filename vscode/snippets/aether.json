@@ -1,0 +1,6 @@
+{
+  "Function": {"prefix": "fn", "body": ["fn ${1:name}(${2:x}: ${3:Float}) -> ${4:Float} {", "    return ${5:x};", "}", "$0"], "description": "A deterministic AETHER function"},
+  "Model": {"prefix": "model", "body": ["model ${1:signal}(${2:mu}: Float) -> Float {", "    let ${3:noise} ~ Normal(0.0, 1.0);", "    return ${2:mu} + ${3:noise};", "}", "$0"], "description": "A stochastic model"},
+  "Monte Carlo": {"prefix": "infer", "body": ["let ${1:estimate} = infer ${2:signal}(2.0) using MonteCarlo { samples: ${3:20_000}, seed: ${4:42} };", "print(expectation(${1:estimate}));", "$0"], "description": "Reproducible Monte Carlo inference"},
+  "Contract": {"prefix": "contract", "body": ["fn ${1:identity}(x: Int) -> Int", "    requires x >= 0", "    ensures result >= 0", "{", "    return x;", "}", "$0"], "description": "Function with a precondition and postcondition"}
+}

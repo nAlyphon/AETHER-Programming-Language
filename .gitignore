@@ -3,3 +3,7 @@
 __pycache__/
 *.aux
 *.log
+/vscode/bin/
+/vscode/node_modules/
+/vscode/*.vsix
+/aether-npm-cache/

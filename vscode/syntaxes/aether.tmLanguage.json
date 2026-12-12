@@ -1,0 +1,21 @@
+{
+  "name": "AETHER",
+  "scopeName": "source.aether",
+  "patterns": [
+    {"include": "#comments"},
+    {"include": "#strings"},
+    {"match": "\\b(fn|model)\\s+([A-Za-z_][A-Za-z0-9_]*)", "captures": {"1": {"name": "storage.type.function.aether"}, "2": {"name": "entity.name.function.aether"}}},
+    {"match": "\\b(let|var|requires|ensures|return|if|else|while|infer|using)\\b", "name": "keyword.control.aether"},
+    {"match": "\\b(Int|Float|Real|Bool|String|Unit|Array|Distribution|Sample)\\b", "name": "storage.type.aether"},
+    {"match": "\\b(true|false|MonteCarlo)\\b", "name": "constant.language.aether"},
+    {"match": "\\b(samples|seed)\\b(?=\\s*:)", "name": "variable.other.property.aether"},
+    {"match": "\\b(exp|sin|cos|abs|log|sqrt|len|at|dot|Normal|Uniform|Bernoulli|Exponential|expectation|variance|stderr|cdf|density|assert|print|grad)\\b(?=\\s*\\()", "name": "support.function.aether"},
+    {"match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b(?=\\s*\\()", "name": "variable.function.aether"},
+    {"match": "\\b[0-9](?:_?[0-9])*(?:\\.(?:[0-9](?:_?[0-9])*)?)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?\\b", "name": "constant.numeric.aether"},
+    {"match": "->|==|!=|<=|>=|&&|\\|\\||[+*/^!<>=~-]", "name": "keyword.operator.aether"}
+  ],
+  "repository": {
+    "comments": {"name": "comment.line.double-slash.aether", "match": "//.*$"},
+    "strings": {"name": "string.quoted.double.aether", "begin": "\"", "end": "\"|$", "patterns": [{"name": "constant.character.escape.aether", "match": "\\\\[nt\"\\\\]"}]}
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "name": "aether-language",
+  "displayName": "AETHER Language",
+  "description": "Mathematical and probabilistic programming with AETHER.",
+  "version": "0.1.0",
+  "publisher": "nalyphon",
+  "license": "MIT",
+  "repository": {"type": "git", "url": "https://github.com/nAlyphon/AETHER-Programming-Language.git"},
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onLanguage:aether"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Syntax highlighting works in Restricted Mode. Compiler commands and diagnostics require workspace trust.",
+      "restrictedConfigurations": ["aether.compilerPath"]
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [{"id": "aether", "aliases": ["AETHER", "aether"], "extensions": [".ae"], "configuration": "./language-configuration.json"}],
+    "grammars": [{"language": "aether", "scopeName": "source.aether", "path": "./syntaxes/aether.tmLanguage.json"}],
+    "snippets": [{"language": "aether", "path": "./snippets/aether.json"}],
+    "commands": [
+      {"command": "aether.run", "title": "AETHER: Run Current File", "icon": "$(play)"},
+      {"command": "aether.check", "title": "AETHER: Check Current File"},
+      {"command": "aether.ir", "title": "AETHER: Show Intermediate Representation"}
+    ],
+    "menus": {
+      "editor/title": [{"command": "aether.run", "when": "editorLangId == aether", "group": "navigation"}],
+      "commandPalette": [
+        {"command": "aether.run", "when": "editorLangId == aether"},
+        {"command": "aether.check", "when": "editorLangId == aether"},
+        {"command": "aether.ir", "when": "editorLangId == aether"}
+      ]
+    },
+    "configuration": {
+      "title": "AETHER",
+      "properties": {
+        "aether.compilerPath": {
+          "type": "string", "default": "", "scope": "machine",
+          "description": "Absolute path to a custom AETHER compiler. Empty uses the bundled compiler."
+        },
+        "aether.diagnostics": {
+          "type": "boolean", "default": true, "scope": "resource",
+          "description": "Check AETHER source as you edit."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {"@vscode/vsce": "^3.7.0"}
+}

@@ -16,6 +16,12 @@ print(expectation(estimate));
 
 ## Build and run
 
+### Visual Studio Code
+
+AETHER has a [VS Code extension](vscode/README.md) with syntax highlighting, snippets, built-in completion, hover information, live compiler diagnostics, and execution of `.ae` programs. Download the VSIX for your platform from [Releases](https://github.com/nAlyphon/AETHER-Programming-Language/releases), then select **Install from VSIX…** in the Extensions panel. The compiler and reference VM are bundled; Rust is not required to run programs.
+
+### Command line
+
 ```sh
 cargo test --locked
 cargo build --release --locked
