@@ -47,7 +47,10 @@ jobs:
       - run: npm ci --prefix vscode
       - run: npm test --prefix vscode
       - working-directory: vscode
-        run: npm run package -- --target ${{ matrix.target }} --out nalyphon-aether-math-${{ matrix.target }}.vsix
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          npm run package -- --target ${{ matrix.target }} --out "AETHER-Math-by-nAlyphon-v${version}-${{ matrix.target }}.vsix"
       - uses: actions/upload-artifact@v4
         with:
           name: nalyphon-aether-math-${{ matrix.target }}

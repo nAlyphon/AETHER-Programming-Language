@@ -36,3 +36,13 @@ test('declarative files are valid JSON', () => {
     assert.ok(JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')));
   }
 });
+
+test('Marketplace icon is a square PNG between 128 and 1024 pixels', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const icon = fs.readFileSync(path.join(root, manifest.icon));
+  assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  const width = icon.readUInt32BE(16);
+  const height = icon.readUInt32BE(20);
+  assert.equal(width, height);
+  assert.ok(width >= 128 && width <= 1024, `Invalid Marketplace icon: ${width}x${height}`);
+});
