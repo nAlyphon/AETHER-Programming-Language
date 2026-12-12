@@ -1,8 +1,8 @@
 {
   "name": "nalyphon-aether-math",
-  "displayName": "AETHER Language",
+  "displayName": "AETHER Math by nAlyphon",
   "description": "Mathematical and probabilistic programming with AETHER.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "nalyphon",
   "license": "MIT",
   "icon": "icon.png",

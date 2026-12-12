@@ -1,4 +1,4 @@
-# AETHER for Visual Studio Code
+# AETHER Math by nAlyphon
 
 Extension ID: `nalyphon.nalyphon-aether-math`.
 
